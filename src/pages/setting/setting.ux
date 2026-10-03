@@ -149,14 +149,18 @@ export default {
     this.probeModel()
   },
 
-  // 错误分类：网络类失败先探测百度——百度也没反应才是真无网络；
-  // 百度正常但目标服务不通，说明是请求网址本身有问题（API key 错误/服务端错误维持原样）
+  // 错误分类（余额行）：
+  // apikey（服务端明确返回 401/403）→ API key 错误；
+  // 网络类失败：先探测请求网址本身——有响应说明服务可达、问题在 key → API key 错误；
+  //   网址无响应再探测百度：百度也无响应才是真无网络，百度通说明是请求网址本身有误
   async classifyErr(e) {
-    if (e && e.kind === "network") {
-      const ok = await api.probeNetwork()
-      return ok ? "请求网址错误" : "无网络"
-    }
     if (e && e.kind === "apikey") return "API key 错误"
+    if (e && e.kind === "network") {
+      const urlOk = await api.probeBaseUrl(settings.getValue("baseUrl"))
+      if (urlOk) return "API key 错误"
+      const netOk = await api.probeNetwork()
+      return netOk ? "请求网址错误" : "无网络"
+    }
     return "查询失败"
   },
 

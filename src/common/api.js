@@ -90,6 +90,30 @@ export function probeNetwork() {
   })
 }
 
+// 探测请求网址本身是否可达：只要收到任何 HTTP 响应（含 4xx/5xx）就算「有反应」
+// 用于区分「API key 错误」（网址可达、服务端有响应）与「请求网址错误」（网址根本不通）
+export function probeBaseUrl(baseUrl) {
+  return new Promise(function (resolve) {
+    fetch.fetch({
+      url: baseUrl || BASE,
+      method: "GET",
+      responseType: "text",
+      success: function () {
+        resolve(true)
+      },
+      fail: function (data, code) {
+        // 部分 Vela 版本把 HTTP 4xx/5xx 丢到 fail（code 即 HTTP 状态码）：有 HTTP 响应也算可达
+        if (code >= 400 && code <= 599) {
+          resolve(true)
+        } else {
+          resolve(false)
+        }
+      },
+      complete: function () {}
+    })
+  })
+}
+
 // 对话补全。opts: {apiKey, model, messages, system, temperature, maxTokens, thinking}
 // 返回 {content, usage}
 export async function chat(opts) {
