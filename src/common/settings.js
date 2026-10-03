@@ -3,6 +3,8 @@ import storage from "@system.storage"
 
 export const DEFAULTS = {
   apiKey: "",
+  // 自定义请求网址：默认 DeepSeek（OpenAI 兼容格式，DeepSeek 同样走 OpenAI 调用方法）
+  baseUrl: "https://api.deepseek.com",
   username: "用户",
   model: "deepseek-flash",
   // 去除 Markdown：AI 回复后处理，去掉 markdown 标记便于手表阅读

@@ -219,6 +219,7 @@ export default {
       const ret = await api.chat({
         apiKey: s.apiKey,
         model: s.model,
+        baseUrl: s.baseUrl,
         system: sys,
         temperature: s.temperature,
         maxTokens: s.maxTokens,
@@ -359,6 +360,7 @@ export default {
       const ret = await api.chat({
         apiKey: s.apiKey,
         model: s.model,
+        baseUrl: s.baseUrl,
         system:
           "用户会输入一轮对话，请你为这一段对话总结一个标题。要求：最大长度不能超过 20 个字节（一个英文字母算一个字节，一个汉字算两个字节）。",
         thinking: false,
@@ -420,6 +422,7 @@ export default {
       const ret = await api.chat({
         apiKey: s.apiKey,
         model: s.model,
+        baseUrl: s.baseUrl,
         system: "你是对话摘要助手，只输出摘要正文。",
         maxTokens: s.summaryMaxTokens || 512,
         thinking: false,
