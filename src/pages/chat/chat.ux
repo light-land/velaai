@@ -47,7 +47,9 @@
       <div class="bar-line" @click="goInput">
         <text class="bar-text">{{ draft }}</text>
       </div>
+      <!-- 思考中：download 停止；思考结束且会话未空、输入框为空：download 撤回上一轮；其余：upload 发送 -->
       <img if="{{ thinking }}" class="send-btn" src="/common/download.png" @click="stopThinking" />
+      <img elif="{{ showRetract }}" class="send-btn" src="/common/download.png" @click="retractLast" />
       <img else class="send-btn" src="/common/upload.png" @click="send" />
     </div>
   </div>
@@ -118,6 +120,13 @@ export default {
     summaryTriedAt: 0
   },
 
+  computed: {
+    // 思考结束且会话未空、输入框为空：右下角显示 download（点击撤回上一轮）
+    showRetract() {
+      return !this.thinking && this.messages.length > 0 && this.draft === ""
+    }
+  },
+
   async onInit() {
     const s = await settings.load()
     // 未配置 API Key 不强制跳转设置页：用户可能只是来查看历史记录
@@ -167,6 +176,11 @@ export default {
   },
 
   goInput() {
+    // 思考中不允许打开输入框，提示后直接返回
+    if (this.thinking) {
+      showToast({message: "模型正在思考", duration: 1200})
+      return
+    }
     this._fromTextInput = true
     router.push({
       uri: "/pages/textinput",
@@ -245,6 +259,8 @@ export default {
       })
       that.syncDisplay()
       that.persist()
+      // 思考报错：右上角显示 again 供重试
+      that.showAgain = true
     }
   },
 
@@ -277,6 +293,32 @@ export default {
     this.persist()
     this.draft = last
     this.send()
+  },
+
+  // 撤回上一轮：移除最后一轮（用户问题 + AI 回复），并把问题还原回输入框；可连续撤回直至清空
+  retractLast() {
+    if (this.thinking) return
+    if (this.messages.length === 0) return
+    let last = ""
+    let lastIdx = -1
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      if (this.messages[i].role === "user") {
+        last = this.messages[i].content
+        lastIdx = i
+        break
+      }
+    }
+    if (lastIdx < 0) return
+    // 截断到结尾：同时移除最后一条用户消息及其后的 AI 回复
+    this.messages.splice(lastIdx)
+    // 计数修正：被删消息若已并入摘要，收紧计数避免越界
+    if (this.summarizedCount > this.messages.length) this.summarizedCount = this.messages.length
+    if (this.summaryTriedAt > this.messages.length) this.summaryTriedAt = this.messages.length
+    this.syncDisplay()
+    this.persist()
+    this.draft = last
+    this.showAgain = this.messages.length > 0
+    showToast({message: "已撤回", duration: 1000})
   },
 
   // 显示层倒序：最新消息在顶部；messages 本身保持时间顺序（供 API 上下文使用）
@@ -558,7 +600,7 @@ scroll {
   border-radius: 100px;
   background-color: #262626;
   border: 3px solid rgba(255, 255, 255, 0.06);
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
 }
 
@@ -569,7 +611,7 @@ scroll {
   padding: 0 20px;
   max-width: 100%;
   text-overflow: ellipsis;
-  text-align: center;
+  text-align: left;
 }
 
 .send-btn {

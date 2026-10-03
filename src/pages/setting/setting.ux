@@ -272,10 +272,13 @@ export default {
 
   // 危险操作：轻点弹提示，长按才执行
   hintConfirm() {
+    // 长按触发后短时间内的 click 是同一手势的尾随事件，不重复提示
+    if (this._longPressedAt && Date.now() - this._longPressedAt < 1000) return
     showToast({message: "长按确认", duration: 1200})
   },
 
   clearChats() {
+    this._longPressedAt = Date.now()
     vibrator.vibrate({mode: "short"})
     store.clear().then(function () {
       showToast({message: "聊天记录已清空", duration: 1200})
@@ -283,6 +286,7 @@ export default {
   },
 
   clearAll() {
+    this._longPressedAt = Date.now()
     const that = this
     vibrator.vibrate({mode: "short"})
     store

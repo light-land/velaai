@@ -10,7 +10,7 @@
     <div class="line">
       <div class="input-line">
         <!-- JS 字符窗口：不用 scroll（真机上 scroll 内容变化时会自动夹到最右，光标被钉死、左侧文本被切），
-             由 calcWindow 按字体宽度估算可视区，只渲染放得下的字符，光标始终可见 -->
+             由 calcWindow 按字节裁剪可视区，只渲染放得下的字符，光标始终可见 -->
         <div class="input-row">
           <text class="input-text">{{ dispBefore }}</text>
           <text class="cursor">|</text>
@@ -42,21 +42,20 @@
 import router from "@system.router"
 import * as settings from "../../common/settings.js"
 
-// 28px bold 字体下单字估算宽度（px）：CJK/全角 ≈ 1em，ASCII 字母 ≈ 0.64em，数字 ≈ 0.6em，标点 ≈ 0.54em
-function charW(ch) {
+// 单字符字节权重：大写字母、中文、#%@、中文标点算 2 字节；小写字母、数字、英文标点算 1 字节
+function charB(ch) {
   const code = ch.charCodeAt(0)
-  // @ # % 真机渲染接近全角宽，按汉字宽度估算
-  if (ch === "@" || ch === "#" || ch === "%") return 30
+  // @ # % 真机渲染接近全角宽，按 2 字节算
+  if (ch === "@" || ch === "#" || ch === "%") return 2
   if (
-    (code >= 0x2e80 && code <= 0x9fff) ||
-    (code >= 0x3000 && code <= 0x303f) ||
-    (code >= 0xff00 && code <= 0xffef)
+    (code >= 65 && code <= 90) || // A-Z 大写
+    (code >= 0x2e80 && code <= 0x9fff) || // 中文/CJK
+    (code >= 0x3000 && code <= 0x303f) || // 中文标点（CJK 符号）
+    (code >= 0xff00 && code <= 0xffef) // 全角字符/标点
   ) {
-    return 30
+    return 2
   }
-  if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) return 18
-  if (code >= 48 && code <= 57) return 17
-  return 15
+  return 1 // 小写字母、数字、英文标点及其余
 }
 
 export default {
@@ -110,46 +109,47 @@ export default {
     this.before = this.before + evt.detail.content
   },
 
-  // 输入框内部可视宽度（px）：真实屏宽 × 行宽比例（对齐媒体查询）− 左右内边距
-  innerWidth() {
+  // 输入框可视宽度对应的字节预算（1 字节 ≈ 15px：CJK 2 字节 ≈ 30px，ASCII 1 字节 ≈ 15px）
+  // 内部可视宽度 = 真实屏宽 × 行宽比例（对齐媒体查询）− 左右内边距
+  innerBytes() {
     const sw = (global.screenSize && global.screenSize.width) || 336
     const ratio =
       this.screentype === "circle" ? 0.85 : global.deviceType === "watch" ? 0.75 : 0.83
-    return sw * ratio - 24
+    return Math.floor((sw * ratio - 24 - 20) / 15)
   },
 
-  // 字符窗口：保证光标可见。after 先取最多 35%，before 从尾部取剩余；
+  // 字符窗口：按字节裁剪。after 先取最多 35% 预算，before 从尾部取剩余；
   // before 用剩的预算再让给 after（光标靠左时 after 能显示更多，不会被 35% 卡死）
   calcWindow() {
-    const avail = this.innerWidth() - 20 // 总安全余量
-    const cursorW = 9 // 光标 "|" 宽度
+    const avail = this.innerBytes() // 总字节预算
+    const cursorB = 1 // 光标 "|" 按 1 字节计
 
     let aStr = ""
-    let aW = 0
+    let aB = 0
     let ai = 0
-    const budgetA = avail * 0.35
+    const budgetA = Math.floor(avail * 0.35)
     while (ai < this.after.length) {
-      const w = charW(this.after.charAt(ai))
-      if (aW + w > budgetA) break
-      aW += w
+      const w = charB(this.after.charAt(ai))
+      if (aB + w > budgetA) break
+      aB += w
       aStr += this.after.charAt(ai)
       ai++
     }
 
-    const budgetB = avail - aW - cursorW
+    const budgetB = avail - aB - cursorB
     let bStr = ""
-    let bW = 0
+    let bB = 0
     for (let i = this.before.length - 1; i >= 0; i--) {
-      const w = charW(this.before.charAt(i))
-      if (bW + w > budgetB) break
-      bW += w
+      const w = charB(this.before.charAt(i))
+      if (bB + w > budgetB) break
+      bB += w
       bStr = this.before.charAt(i) + bStr
     }
 
     // 第二轮：before 没用完的空间继续给 after
-    let leftover = avail - cursorW - aW - bW
+    let leftover = avail - cursorB - aB - bB
     while (ai < this.after.length) {
-      const w = charW(this.after.charAt(ai))
+      const w = charB(this.after.charAt(ai))
       if (w > leftover) break
       leftover -= w
       aStr += this.after.charAt(ai)
