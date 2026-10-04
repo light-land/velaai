@@ -1,7 +1,21 @@
 // DeepSeek API 封装：@system.fetch，OpenAI 兼容格式
 import fetch from "@system.fetch"
+import * as bridge from "./bridge.js"
 
 const BASE = "https://api.deepseek.com"
+
+// 统一请求入口：开启「启用 SimpleFetch」且设备支持互联通道时，请求改经手机端 AstroBox「SimpleFetch」转发；
+// 桥未激活（未握手成功 / 握手失败冷却中）自动回退系统原生 fetch，行为与原来完全一致。
+// bridgeEnabled() 以 global.APP_SETTING 为准，关闭开关后绝不走桥（修复此前关闭后仍走桥的回归）
+function doFetch(params) {
+  if (bridge.bridgeSupported() && bridge.bridgeEnabled()) {
+    bridge.ensureFetch(params, function (p) {
+      fetch.fetch(p)
+    })
+    return
+  }
+  fetch.fetch(params)
+}
 
 function safeParse(s) {
   try {
@@ -16,9 +30,19 @@ function errMsg(data, code) {
   return "HTTP " + code
 }
 
+// 余额不足判定：HTTP 402（Payment Required），或服务端错误码/文案含 balance / insufficient
+function isBalanceErr(data, code) {
+  if (code === 402) return true
+  if (!data) return false
+  const e = data.error
+  if (!e) return false
+  const msg = String(e.message || "") + " " + String(e.type || "") + " " + String(e.code || "")
+  return /balance|insufficient/i.test(msg)
+}
+
 function request(method, path, apiKey, body, base) {
   return new Promise(function (resolve, reject) {
-    fetch.fetch({
+    doFetch({
       url: (base || BASE) + path,
       method: method,
       header: {
@@ -40,6 +64,11 @@ function request(method, path, apiKey, body, base) {
           const err = new Error("API key 错误")
           err.kind = "apikey"
           reject(err)
+        } else if (isBalanceErr(data, res.code)) {
+          // 余额不足：统一显示「余额不足」
+          const err = new Error("余额不足")
+          err.kind = "balance"
+          reject(err)
         } else {
           // 其余 HTTP 错误：透出服务端返回信息
           const err = new Error(errMsg(data, res.code))
@@ -51,6 +80,12 @@ function request(method, path, apiKey, body, base) {
         // 部分 Vela 版本会把 HTTP 4xx/5xx 也丢到 fail（code 即 HTTP 状态码）：
         // 有 HTTP 响应时按 HTTP 错误分类（key 错误/服务端信息），只有完全无响应才视为未联网
         if (code >= 400 && code <= 599) {
+          if (isBalanceErr(data, code)) {
+            const err = new Error("余额不足")
+            err.kind = "balance"
+            reject(err)
+            return
+          }
           if (code === 401 || code === 403) {
             const err = new Error("API key 错误")
             err.kind = "apikey"
@@ -75,7 +110,7 @@ function request(method, path, apiKey, body, base) {
 // 用于区分「真无网络」与「请求网址本身有问题」
 export function probeNetwork() {
   return new Promise(function (resolve) {
-    fetch.fetch({
+    doFetch({
       url: "https://www.baidu.com",
       method: "GET",
       responseType: "text",
@@ -94,7 +129,7 @@ export function probeNetwork() {
 // 用于区分「API key 错误」（网址可达、服务端有响应）与「请求网址错误」（网址根本不通）
 export function probeBaseUrl(baseUrl) {
   return new Promise(function (resolve) {
-    fetch.fetch({
+    doFetch({
       url: baseUrl || BASE,
       method: "GET",
       responseType: "text",

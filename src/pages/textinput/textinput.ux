@@ -113,8 +113,7 @@ export default {
   // 内部可视宽度 = 真实屏宽 × 行宽比例（对齐媒体查询）− 左右内边距
   innerBytes() {
     const sw = (global.screenSize && global.screenSize.width) || 336
-    const ratio =
-      this.screentype === "circle" ? 0.85 : global.deviceType === "watch" ? 0.75 : 0.83
+    const ratio = this.screentype === "circle" ? 0.85 : global.deviceType === "watch" ? 0.75 : 0.83
     return Math.floor((sw * ratio - 24 - 20) / 15)
   },
 
@@ -156,7 +155,7 @@ export default {
       ai++
     }
 
-    return { b: bStr, a: aStr }
+    return {b: bStr, a: aStr}
   },
 
   // 编辑行按钮：页面内直接操作 before/after，不经键盘组件中转（真机上组件往返不可靠）
@@ -282,7 +281,7 @@ export default {
   }
 
   .padding {
-    height: 45px;
+    height: 100px;
   }
 }
 </style>

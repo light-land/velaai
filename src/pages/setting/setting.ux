@@ -45,6 +45,11 @@
             <img if="{{ stripMarkdown }}" class="set-img" src="/common/true.png" />
             <img else class="set-img" src="/common/false.png" />
           </div>
+          <div class="set-row" @click="toggle('bridgeEnabled')">
+            <text class="set-label">启用 SimpleFetch</text>
+            <img if="{{ bridgeEnabled }}" class="set-img" src="/common/true.png" />
+            <img else class="set-img" src="/common/false.png" />
+          </div>
         </div>
 
         <!-- 清理功能 -->
@@ -95,6 +100,7 @@ import {showActionMenu, showToast} from "@system.prompt"
 import vibrator from "@system.vibrator"
 import * as settings from "../../common/settings.js"
 import * as api from "../../common/api.js"
+import * as bridge from "../../common/bridge.js"
 import * as store from "../../common/store.js"
 
 const NUMBER_FIELDS = ["autoCleanTurns", "autoCleanDays"]
@@ -111,6 +117,7 @@ export default {
     username: "用户",
     model: "",
     stripMarkdown: true,
+    bridgeEnabled: false,
     autoCleanEnabled: true,
     autoCleanTurns: 30,
     autoCleanDays: 14
@@ -210,6 +217,7 @@ export default {
     this.username = s.username
     this.model = s.model
     this.stripMarkdown = s.stripMarkdown
+    this.bridgeEnabled = s.bridgeEnabled
     this.autoCleanEnabled = s.autoCleanEnabled
     this.autoCleanTurns = s.autoCleanTurns
     this.autoCleanDays = s.autoCleanDays
@@ -254,6 +262,18 @@ export default {
   async toggle(field) {
     await settings.update({[field]: !this[field]})
     this.bindAll()
+    // SimpleFetch 开关：开启时主动向手机端 SimpleFetch 插件发起握手；关闭时停用
+    if (field === "bridgeEnabled") {
+      if (this.bridgeEnabled) {
+        const ok = await bridge.connect(5000)
+        if (ok) {
+          showToast({ message: "SimpleFetch 已连接" })
+        }
+        // 握手失败：connect() 内部已弹出安装提示，这里不再重复提示
+      } else {
+        bridge.disconnect()
+      }
+    }
   },
 
   editText(field) {

@@ -1,7 +1,7 @@
 {
   "package": "com.lightland.velaai",
   "name": "Vela AI",
-  "versionName": "1.2.0",
+  "versionName": "1.3.0",
   "versionCode": 3,
   "minPlatformVersion": 1000,
   "icon": "/common/logo.png",
@@ -32,6 +32,9 @@
     },
     {
       "name": "system.storage"
+    },
+    {
+      "name": "system.interconnect"
     }
   ],
   "config": {
