@@ -4,7 +4,7 @@ import * as bridge from "./bridge.js"
 
 const BASE = "https://api.deepseek.com"
 
-// 统一请求入口：开启「启用 SimpleFetch」且设备支持互联通道时，请求改经手机端 AstroBox「SimpleFetch」转发；
+// 统一请求入口：开启「启用网桥」且设备支持互联通道时，请求改经手机端 AstroBox「网桥 FetchBridge」转发；
 // 桥未激活（未握手成功 / 握手失败冷却中）自动回退系统原生 fetch，行为与原来完全一致。
 // bridgeEnabled() 以 global.APP_SETTING 为准，关闭开关后绝不走桥（修复此前关闭后仍走桥的回归）
 function doFetch(params) {

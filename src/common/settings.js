@@ -9,7 +9,7 @@ export const DEFAULTS = {
   model: "deepseek-flash",
   // 去除 Markdown：AI 回复后处理，去掉 markdown 标记便于手表阅读
   stripMarkdown: true,
-  // 启用 SimpleFetch：部分设备不支持原生 fetch，开启后经手机端 AstroBox「SimpleFetch」插件转发
+  // 启用网桥：部分设备不支持原生 fetch，开启后经手机端 AstroBox「网桥 FetchBridge」插件转发
   bridgeEnabled: false,
   // 长对话总结
   summaryEnabled: true,
@@ -69,7 +69,7 @@ function set(key, value) {
 }
 
 // 跨页 JS 模块实例相互隔离，内存缓存不共享；把关键标记同步到 global，
-// 供其他 bundle 里的模块（如 api.js 的 SimpleFetch 分流）同步读取
+// 供其他 bundle 里的模块（如 api.js 的网桥分流）同步读取
 function syncGlobal() {
   if (typeof global === "undefined" || !global) return
   if (!global.APP_SETTING) global.APP_SETTING = {}

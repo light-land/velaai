@@ -46,7 +46,7 @@
             <img else class="set-img" src="/common/false.png" />
           </div>
           <div class="set-row" @click="toggle('bridgeEnabled')">
-            <text class="set-label">启用 SimpleFetch</text>
+            <text class="set-label">启用网桥</text>
             <img if="{{ bridgeEnabled }}" class="set-img" src="/common/true.png" />
             <img else class="set-img" src="/common/false.png" />
           </div>
@@ -262,12 +262,12 @@ export default {
   async toggle(field) {
     await settings.update({[field]: !this[field]})
     this.bindAll()
-    // SimpleFetch 开关：开启时主动向手机端 SimpleFetch 插件发起握手；关闭时停用
+    // 网桥开关：开启时主动向手机端网桥插件发起握手（manual：失败才关开关+提示）；关闭时停用
     if (field === "bridgeEnabled") {
       if (this.bridgeEnabled) {
-        const ok = await bridge.connect(5000)
+        const ok = await bridge.connect(5000, true)
         if (ok) {
-          showToast({ message: "SimpleFetch 已连接" })
+          showToast({ message: "网桥已连接" })
         } else {
           // 握手失败：connect() 内部已弹安装提示并自动关闭开关，重新读取配置同步开关显示
           this.bindAll()
@@ -401,7 +401,7 @@ scroll {
   flex-direction: row;
   align-items: center;
   width: 100%;
-  height: 66px;
+  min-height: 66px;
   margin-bottom: 8px;
   padding: 0 16px;
   border-radius: 14px;
@@ -420,8 +420,6 @@ scroll {
   font-size: 22px;
   color: #999999;
   max-width: 55%;
-  lines: 1;
-  text-overflow: ellipsis;
 }
 
 /* 开关值图片 */

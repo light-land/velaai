@@ -1,5 +1,11 @@
 <script>
 import device from "@system.device"
+import * as bridge from "./common/bridge.js"
+
+// 启动即建立网桥互联监听通道：手机端 AstroBox 网桥插件可随时主动与手环握手
+if (bridge.bridgeSupported()) {
+  bridge.ensureConn()
+}
 
 let screenSize = {width: 0, height: 0}
 
