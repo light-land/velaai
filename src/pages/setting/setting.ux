@@ -268,8 +268,10 @@ export default {
         const ok = await bridge.connect(5000)
         if (ok) {
           showToast({ message: "SimpleFetch 已连接" })
+        } else {
+          // 握手失败：connect() 内部已弹安装提示并自动关闭开关，重新读取配置同步开关显示
+          this.bindAll()
         }
-        // 握手失败：connect() 内部已弹出安装提示，这里不再重复提示
       } else {
         bridge.disconnect()
       }

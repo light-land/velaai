@@ -119,8 +119,9 @@ function dispatch(event) {
   const status = parsed.status
   const d = parsed.data || {}
   if (type === "SF_HANDSHAKE") {
-    // 手机发起握手：回复 ACK 并激活桥接
+    // 手机发起握手：手表连接成功 → 自动启用 SimpleFetch 开关并提示，再回复 ACK 激活桥接
     console.log("SF: 手机发起握手")
+    openBridgeSwitch()
     send({ type: "SF_HANDSHAKE_ACK", status: "OK", data: {} })
     activateBridge()
   } else if (type === "SF_HANDSHAKE_ACK") {
@@ -219,6 +220,7 @@ export function connect(timeout) {
   if (!c) {
     console.log("SF: SimpleFetch 不可用（无 interconnect 能力或实例获取失败）")
     showToast({ message: "请在 AstroBox 里安装 SimpleFetch 插件" })
+    closeBridgeSwitch()
     return Promise.resolve(false)
   }
   if (st.active) return Promise.resolve(true)
@@ -236,14 +238,38 @@ export function connect(timeout) {
       st.hsTimer = null
       st.hsCoolUntil = Date.now() + HS_COOL_MS
       console.log("SF: 握手超时")
-      // 握手超时 = 手机端未响应（未安装 / 未开启插件），弹出安装提示
+      // 握手超时 = 手机端未响应（未安装 / 未开启插件），弹出安装提示并自动关闭开关
       showToast({ message: "请在 AstroBox 里安装 SimpleFetch 插件" })
+      closeBridgeSwitch()
       resolve(false)
     }, timeout || HS_TIMEOUT)
     console.log("SF: 发送握手 SF_HANDSHAKE")
     send({ type: "SF_HANDSHAKE", data: {} })
   })
   return st.hsPromise
+}
+
+// 手机端主动握手成功（手表连接成功）：自动启用「启用 SimpleFetch」开关并提示。
+// 先同步 global 标记再异步落盘，确保 bridgeEnabled() 立即为 true、请求走桥
+function openBridgeSwitch() {
+  if (typeof global !== "undefined" && global) {
+    if (!global.APP_SETTING) global.APP_SETTING = {}
+    global.APP_SETTING.bridgeEnabled = true
+  }
+  settings.update({ bridgeEnabled: true }).catch(function () {})
+  showToast({ message: "已启用 SimpleFetch 插件" })
+  console.log("SF: 手机握手成功，已自动启用 SimpleFetch 开关")
+}
+
+// 握手失败：自动关闭「启用 SimpleFetch」开关。
+// 先同步 global 标记再异步落盘，避免 storage 落盘期间 bridgeEnabled() 读到旧值继续走桥
+function closeBridgeSwitch() {
+  if (typeof global !== "undefined" && global) {
+    if (!global.APP_SETTING) global.APP_SETTING = {}
+    global.APP_SETTING.bridgeEnabled = false
+  }
+  settings.update({ bridgeEnabled: false }).catch(function () {})
+  console.log("SF: 握手失败，已自动关闭启用 SimpleFetch 开关")
 }
 
 // 停用桥接（由设置页开关关闭触发）
