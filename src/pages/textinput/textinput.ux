@@ -42,11 +42,14 @@
 import router from "@system.router"
 import * as settings from "../../common/settings.js"
 
-// 单字符字节权重：大写字母、中文、#%@、中文标点算 2 字节；小写字母、数字、英文标点算 1 字节
+// 单字符字节权重：大写字母、中文、#%@、中文标点算 2 字节；
+// 小写字母里 w / m 字形接近两倍宽（按用户规范算 2），其余小写字母、数字、英文标点算 1 字节
 function charB(ch) {
   const code = ch.charCodeAt(0)
   // @ # % 真机渲染接近全角宽，按 2 字节算
   if (ch === "@" || ch === "#" || ch === "%") return 2
+  // 小写 w / m 宽度约为普通小写字母两倍
+  if (ch === "w" || ch === "m") return 2
   if (
     (code >= 65 && code <= 90) || // A-Z 大写
     (code >= 0x2e80 && code <= 0x9fff) || // 中文/CJK
@@ -109,12 +112,10 @@ export default {
     this.before = this.before + evt.detail.content
   },
 
-  // 输入框可视宽度对应的字节预算（1 字节 ≈ 15px：CJK 2 字节 ≈ 30px，ASCII 1 字节 ≈ 15px）
-  // 内部可视宽度 = 真实屏宽 × 行宽比例（对齐媒体查询）− 左右内边距
+  // 输入框可视区固定按 16 个字符的宽度分配（w / m 这类宽字按 2 个字符计，中文按 2 个字符计），
+  // 不随设备宽度变化，保证各机型上可视字符数一致
   innerBytes() {
-    const sw = (global.screenSize && global.screenSize.width) || 336
-    const ratio = this.screentype === "circle" ? 0.85 : global.deviceType === "watch" ? 0.75 : 0.83
-    return Math.floor((sw * ratio - 24 - 20) / 15)
+    return 16
   },
 
   // 字符窗口：按字节裁剪。after 先取最多 35% 预算，before 从尾部取剩余；

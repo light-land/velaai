@@ -267,9 +267,9 @@ export default {
       if (this.bridgeEnabled) {
         const ok = await bridge.connect(5000, true)
         if (ok) {
-          showToast({ message: "网桥已连接" })
+          showToast({ message: "网桥连接成功" })
         } else {
-          // 握手失败：connect() 内部已弹安装提示并自动关闭开关，重新读取配置同步开关显示
+          // 连接失败：connect() 内部已弹提示并自动关闭开关，重新读取配置同步开关显示
           this.bindAll()
         }
       } else {

@@ -1,12 +1,21 @@
 <template>
   <div class="list-page">
-    <text class="time">{{ time }}</text>
-    <text class="title">{{ titleText }}</text>
-    <img class="top leftButton" src="/common/right.png" @click="goHistory" />
+    <text if="{{ !immersive }}" class="time">{{ time }}</text>
+    <!-- 标题滚动：标题较长（超过 8 字）时用 marquee 横向滚动，短标题保持纯文本居中 -->
+    <marquee
+      if="{{ titleText.length > 8 && !immersive }}"
+      id="marquee"
+      class="title title-marquee"
+      scrollamount="6"
+      loop="-1"
+    >{{ titleText }}</marquee>
+    <text elif="{{ !immersive }}" class="title">{{ titleText }}</text>
+    <img if="{{ !immersive }}" class="top leftButton" src="/common/right.png" @click="goHistory" />
     <!-- 右上角：默认不显示任何东西；正常输出完成后显示 again.png（再次请求） -->
-    <img if="{{ showAgain }}" class="top rightButton" src="/common/again.png" @click="sendAgain" />
-    <div class="box">
-      <scroll id="msgScroll" scroll-y="true" bounces="true">
+    <img if="{{ showAgain && !immersive }}" class="top rightButton" src="/common/again.png" @click="sendAgain" />
+    <div class="box {{ immersive ? 'box-immersive' : '' }}">
+      <!-- 沉浸式阅读：已有消息时点击消息区隐藏标题与输入条，再次点击恢复 -->
+      <scroll id="msgScroll" scroll-y="true" bounces="true" @click="toggleImmersive">
         <!-- 思考中：最新位置在列表最顶部；点击右下角 download 按钮停止 -->
         <div if="{{ thinking }}" class="bubble-row">
           <div class="msg-col msg-col-ai">
@@ -42,8 +51,8 @@
     <!-- 新对话欢迎语：纯文本，屏幕正中偏上；发出第一句话后消失 -->
     <text if="{{ showWelcome }}" class="welcome-text">{{ welcomeText }}</text>
 
-    <!-- 底部输入区：请求中发送按钮变 download（点击停止）；Redmi Watch（watch+rect）由 media query 抬高 20px -->
-    <div class="input-bar">
+    <!-- 底部输入区：请求中发送按钮变 download（点击停止）；Redmi Watch（watch+rect）由 media query 抬高 35px -->
+    <div if="{{ !immersive }}" class="input-bar">
       <div class="bar-line" @click="goInput">
         <text class="bar-text">{{ draft }}</text>
       </div>
@@ -118,6 +127,8 @@ export default {
     showAgain: false,
     showWelcome: false,
     welcomeText: "",
+    // 沉浸式阅读：点击消息区隐藏标题与输入条（仅已有消息时可用）
+    immersive: false,
     // 总结功能状态：convSummary 为摘要文本，summarizedCount 为已并入摘要的消息条数
     convSummary: "",
     summarizedCount: 0,
@@ -163,6 +174,23 @@ export default {
     router.clear()
   },
 
+  onReady() {
+    this.startMarquee()
+  },
+
+  // 启动标题跑马灯（标题较短时没有 marquee 元素，直接忽略）
+  startMarquee() {
+    try {
+      this.$element("marquee").start()
+    } catch (e) {}
+  },
+
+  // 沉浸式阅读：点击消息区切换（无消息时不生效，避免欢迎语页面被误切）
+  toggleImmersive() {
+    if (this.messages.length === 0) return
+    this.immersive = !this.immersive
+  },
+
   async onShow() {
     this.time = global.getTime()
     // 每页可能是独立模块实例：从设置页返回时必须从 storage 重载，模型名/用户名才是最新值
@@ -206,8 +234,9 @@ export default {
       showToast({message: "请先配置 API Key", duration: 2000})
       return
     }
-    // 发起新请求：右上角恢复更多菜单
+    // 发起新请求：右上角恢复更多菜单，退出沉浸式阅读
     this.showAgain = false
+    this.immersive = false
     this.messages.push({role: "user", content: text})
     this.syncDisplay()
     this.draft = ""
@@ -393,6 +422,8 @@ export default {
       if (t) {
         this.titleText = t
         await this.persist() // 更新标题并同步到历史索引
+        // 标题变长后可能切换成 marquee：等渲染完成再启动滚动
+        setTimeout(() => this.startMarquee(), 200)
       }
     } catch (e) {
       console.error("标题生成失败:" + (e.message || e))
@@ -472,6 +503,7 @@ export default {
     this.convSummary = ""
     this.summarizedCount = 0
     this.summaryTriedAt = 0
+    this.immersive = false
     this.syncDisplay()
     this.welcomeText = pickWelcome(this.username)
     this.showWelcome = true
@@ -631,6 +663,18 @@ scroll {
   margin-left: 10px;
 }
 
+/* 标题跑马灯：与 .title 同字号，限制在两侧按钮之间滚动，避免被左右按钮遮挡 */
+.title-marquee {
+  top: 35px;
+  left: 20%;
+  width: 60%;
+  height: 44px;
+  font-size: 32px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+
 @media (device-type: band) and (shape: rect) {
   .box {
     margin-top: 92px;
@@ -645,9 +689,23 @@ scroll {
     margin-bottom: 119px;
   }
 
+  /* 红米手表标题下移到 48px；按钮内缩到 20px，跑马灯相应收窄 */
+  .title-marquee {
+    top: 48px;
+    left: 22%;
+    width: 56%;
+  }
+
   /* Redmi Watch：底部输入区抬高 35px，消息区留位同步加大（margin-bottom 119px） */
   .input-bar {
     bottom: 35px;
   }
+}
+
+/* 沉浸式阅读：顶部时间/标题/按钮与底部输入条全部隐藏，消息区占满整个屏幕。
+   放在文件最后，覆盖各设备媒体查询里 .box 的上下留位 */
+.box-immersive {
+  margin-top: 16px;
+  margin-bottom: 16px;
 }
 </style>

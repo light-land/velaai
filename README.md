@@ -8,9 +8,7 @@
 </p>
 
 ## 📱 兼容设备
-
-本项目仅适用于以下设备（属 Watch 大类的 Band 分类，Band Pro 系列，rect 屏）：
-
+- Redmi Watch 系列
 - Xiaomi Watch 9 Pro
 - Xiaomi Watch 10 Pro
 

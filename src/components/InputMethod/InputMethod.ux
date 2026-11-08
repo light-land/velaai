@@ -200,10 +200,11 @@
               <div static style="margin-left: 0px;margin-top: 0px;height: 60px;">
                 <text class="calbtn67" for="{{item in keys['sign'][0]}}" @click="onSelect(item)">{{item}}</text>
               </div>
-              <div static style="margin-left: 32px;margin-top: -5px;height: 60px;">
+              <!-- 数字第二行是 10 个键（与字母第二行 9 个不同），不能再套用 32px 缩进，否则整行右移溢出 -->
+              <div static style="margin-left: 0px;margin-top: -5px;height: 60px;">
                 <text class="calbtn67" for="{{item in keys['sign'][1]}}" @click="onSelect(item)">{{item}}</text>
               </div>
-              <div static style="margin-left: 64px;margin-top: -5px;height: 60px;">
+              <div static style="margin-left: 32px;margin-top: -5px;height: 60px;">
                 <text class="calbtn67" for="{{item in keys['sign'][2]}}" @click="onSelect(item)">{{item}}</text>
               </div>
             </div>
@@ -211,10 +212,10 @@
               <div static style="margin-left: 0px;margin-top: 0px;height: 60px;">
                 <text class="calbtn67" for="{{item in keys['sign_jp'][0]}}" @click="onSelect(item)">{{item}}</text>
               </div>
-              <div static style="margin-left: 32px;margin-top: -5px;height: 60px;">
+              <div static style="margin-left: 0px;margin-top: -5px;height: 60px;">
                 <text class="calbtn67" for="{{item in keys['sign_jp'][1]}}" @click="onSelect(item)">{{item}}</text>
               </div>
-              <div static style="margin-left: 64px;margin-top: -5px;height: 60px;">
+              <div static style="margin-left: 32px;margin-top: -5px;height: 60px;">
                 <text class="calbtn67" for="{{item in keys['sign_jp'][2]}}" @click="onSelect(item)">{{item}}</text>
               </div>
             </div>

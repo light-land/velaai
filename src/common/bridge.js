@@ -15,6 +15,9 @@ try {
 const HS_TIMEOUT = 5000 // 握手超时：3 次往返（count 0→1→2）未完成视为插件未响应
 const REQUEST_TIMEOUT = 60000 // 单个请求超时
 const HS_COOL_MS = 10000 // 握手失败冷却：期间不再主动握手，请求直接回退原生 fetch
+// 手环主动断开后的静默窗口：期间忽略手机端发来的握手，
+// 避免「刚关掉开关、手机握手回包又到了」把桥重新激活、开关自己弹回去
+const MANUAL_OFF_MS = 30000
 const KA_INTERVAL = 300000 // 保活间隔：FetchBridge 插件侧 600s 空闲过期，每 5 分钟握手重置计时
 
 // 本端能力声明：v3（分片 + ACK 流控）。
@@ -46,6 +49,7 @@ function state() {
     hsResolve: null,
     hsTimer: null,
     hsCoolUntil: 0,
+    manualOffUntil: 0, // 手环主动断开后的静默期截止时间（期间忽略手机端握手）
     pending: {}, // 全应用共享请求表：id 全局唯一
     seq: 0,
     kaTimer: null // 保活定时器：桥激活期间定期握手，防止插件侧会话空闲过期
@@ -167,8 +171,14 @@ function dispatch(event) {
 
 // 握手：ping-pong 计数。收到 count<2 回送 count+1；count>=2 视为完成，不再回包
 function handleHandshake(msg) {
+  const st = state()
   const count = typeof msg.count === "number" ? msg.count : 0
   console.log("FB: 收到握手 count=" + count)
+  // 手环刚主动断开：静默窗口内不回包、不激活，否则手机端残留的握手回包会把桥又连上
+  if (!st.active && Date.now() < st.manualOffUntil) {
+    console.log("FB: 手环已主动断开，忽略手机端握手")
+    return
+  }
   if (count < 2) {
     const next = count + 1
     sendHs(next)
@@ -271,19 +281,22 @@ export function connect(timeout, manual) {
   if (!c) {
     console.log("FB: 网桥不可用（无 interconnect 能力或实例获取失败）")
     if (manual) {
-      showToast({ message: "请在 AstroBox 里安装网桥插件" })
+      // 手环发起失败不分类：无互联能力与超时统一提示「网桥连接失败」
+      showToast({ message: "网桥连接失败" })
       closeBridgeSwitch()
     }
     return Promise.resolve(false)
   }
+  st.manualOffUntil = 0
   if (st.active) return Promise.resolve(true)
   if (st.hsPromise) return st.hsPromise
   st.hsPromise = new Promise(function (resolve) {
-    st.hsResolve = function () {
+    // 结算握手：ok=false 表示被主动断开/通道断开而取消，不能一律当成功
+    st.hsResolve = function (ok) {
       clearTimeout(st.hsTimer)
       st.hsPromise = null
       st.hsTimer = null
-      resolve(true)
+      resolve(ok === true)
     }
     st.hsTimer = setTimeout(function () {
       st.hsPromise = null
@@ -292,9 +305,9 @@ export function connect(timeout, manual) {
       st.hsInitiated = false
       st.hsCoolUntil = Date.now() + HS_COOL_MS
       console.log("FB: 握手超时")
-      // 仅手动开启时视为「插件未安装」：提示并自动关闭开关；自动重试失败静默
+      // 仅手动开启时提示失败：手环发起失败统一「网桥连接失败」并自动关闭开关；自动重试失败静默
       if (manual) {
-        showToast({ message: "请在 AstroBox 里安装网桥插件" })
+        showToast({ message: "网桥连接失败" })
         closeBridgeSwitch()
       }
       resolve(false)
@@ -328,10 +341,13 @@ function closeBridgeSwitch() {
   console.log("FB: 握手失败，已自动关闭启用网桥开关")
 }
 
-// 停用桥接（由设置页开关关闭触发）。
+// 停用桥接（由设置页开关关闭触发，手环主动断开）。
 // FetchBridge 协议没有「快应用主动断开」消息，插件侧会话在闲置后自动过期，无需通知
 export function disconnect() {
-  deactivateBridge("已停用网桥", null)
+  const st = state()
+  // 静默窗口：断开瞬间若手机端的握手段还在飞，回包到达时不再把桥激活
+  st.manualOffUntil = Date.now() + MANUAL_OFF_MS
+  deactivateBridge("已停用网桥", "网桥主动断开")
 }
 
 // 分片 ACK：ack = 已按序连续收到的分片数（= 下一个仍缺失的 seq，收齐时 = chunkCount）
