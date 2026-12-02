@@ -2,7 +2,7 @@
   "package": "com.lightland.velaai",
   "name": "Vela AI",
   "versionName": "1.4.1",
-  "versionCode": 8,
+  "versionCode": 9,
   "minPlatformVersion": 1000,
   "icon": "/common/logo.png",
   "deviceTypeList": [
