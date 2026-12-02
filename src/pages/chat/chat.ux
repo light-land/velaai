@@ -1,12 +1,14 @@
 <template>
   <div class="list-page">
     <text if="{{ !immersive }}" class="time">{{ time }}</text>
-    <!-- 标题滚动：标题较长（超过 8 字）时用 marquee 横向滚动，短标题保持纯文本居中 -->
+    <!-- 标题滚动：显示宽度超过 10 个字符（汉字/w/m 记 2）才滚动，短标题保持纯文本居中。
+         位置与宽度由 JS 按屏宽动态计算：left = 左按钮宽 + 内缩 + 间隙，width = 屏宽 − 两侧占用 -->
     <marquee
-      if="{{ titleText.length > 8 && !immersive }}"
+      if="{{ titleMarquee && !immersive }}"
       id="marquee"
       class="title title-marquee"
-      scrollamount="6"
+      style="left: {{ mqLeft }}px; width: {{ mqWidth }}px; top: {{ mqTop }}px;"
+      scrollamount="18"
       loop="-1"
     >{{ titleText }}</marquee>
     <text elif="{{ !immersive }}" class="title">{{ titleText }}</text>
@@ -111,10 +113,33 @@ function byteLen(s) {
   return n
 }
 
+// 显示宽度（单位：字符）：汉字/全角/大写字母、小写 w 与 m 算 2 个字符，其余算 1。
+// 与输入框显示区的字符权重规则保持一致，用于判断标题是否需要滚动
+function dispWidth(s) {
+  let n = 0
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charAt(i)
+    const code = s.charCodeAt(i)
+    if (ch === "w" || ch === "m") {
+      n += 2
+    } else if ((code >= 65 && code <= 90) || code > 255) {
+      n += 2
+    } else {
+      n += 1
+    }
+  }
+  return n
+}
+
 export default {
   private: {
     time: "",
     titleText: "Vela AI",
+    // 标题是否需要滚动（显示宽度 > 10 个字符）及跑马灯的位置/宽度/纵向位置（JS 按屏宽计算）
+    titleMarquee: false,
+    mqLeft: 86,
+    mqWidth: 164,
+    mqTop: 35,
     username: "用户",
     messages: [],
     displayMessages: [],
@@ -144,6 +169,7 @@ export default {
   },
 
   async onInit() {
+    this.layoutTitle()
     const s = await settings.load()
     // 未配置 API Key 不强制跳转设置页：用户可能只是来查看历史记录
     this.modelName = s.model || "DeepSeek"
@@ -154,7 +180,7 @@ export default {
       const conv = await store.load(this.conversationId)
       if (conv) {
         this.messages = conv.messages
-        this.titleText = conv.title || "Vela AI"
+        this.setTitle(conv.title || "Vela AI")
         this.convSummary = conv.summary || ""
         this.summarizedCount = conv.summarizedCount || 0
         this.summaryTriedAt = conv.summaryTriedAt || 0
@@ -185,6 +211,28 @@ export default {
     } catch (e) {}
   },
 
+  // 设置标题：显示宽度超过 10 个字符才启用滚动，长标题等渲染完成后启动跑马灯
+  setTitle(t) {
+    this.titleText = t || "Vela AI"
+    this.titleMarquee = dispWidth(this.titleText) > 10
+    if (this.titleMarquee) setTimeout(() => this.startMarquee(), 200)
+  },
+
+  // 计算标题可用区域：屏宽 − 左右按钮（72px）− 两侧内缩 − 间隙；
+  // 纵向从时间行下沿开始（时间行 top + 行高），与左右按钮并排不重叠
+  layoutTitle() {
+    const w = (global.screenSize && global.screenSize.width) || 336
+    const isWatch = global.deviceType === "watch"
+    const btn = 72 // 左右按钮图片实际尺寸
+    const inset = isWatch ? 20 : 6 // 按钮距屏幕边缘的距离（与 app.css 的 .leftButton/.rightButton 一致）
+    const gap = 8 // 标题与按钮之间的间隙
+    const timeTop = isWatch ? 20 : 7 // 时间行 top（与 app.css 的 .time 一致）
+    const timeH = 28 // 时间行高度（24px 字号）
+    this.mqLeft = inset + btn + gap
+    this.mqWidth = w - 2 * (inset + btn + gap)
+    this.mqTop = timeTop + timeH
+  },
+
   // 沉浸式阅读：点击消息区切换（无消息时不生效，避免欢迎语页面被误切）
   toggleImmersive() {
     if (this.messages.length === 0) return
@@ -193,6 +241,8 @@ export default {
 
   async onShow() {
     this.time = global.getTime()
+    // 设备信息在 app.ux 里异步获取，首次可能还没就绪：每次显示都按最新屏宽重算标题区域
+    this.layoutTitle()
     // 每页可能是独立模块实例：从设置页返回时必须从 storage 重载，模型名/用户名才是最新值
     await settings.load()
     // 从设置页返回时同步最新模型名/用户名
@@ -371,7 +421,7 @@ export default {
     if (!title || title === "Vela AI") {
       const first = this.messages[0]
       title = first ? String(first.content).slice(0, 12) : "新对话"
-      this.titleText = title
+      this.setTitle(title)
     }
     try {
       await store.save({
@@ -420,10 +470,8 @@ export default {
         t = cut
       }
       if (t) {
-        this.titleText = t
+        this.setTitle(t)
         await this.persist() // 更新标题并同步到历史索引
-        // 标题变长后可能切换成 marquee：等渲染完成再启动滚动
-        setTimeout(() => this.startMarquee(), 200)
       }
     } catch (e) {
       console.error("标题生成失败:" + (e.message || e))
@@ -507,7 +555,7 @@ export default {
     this.syncDisplay()
     this.welcomeText = pickWelcome(this.username)
     this.showWelcome = true
-    this.titleText = "Vela AI"
+    this.setTitle("Vela AI")
     this.draft = ""
     this.thinking = false
     this.reqSeq++ // 使进行中请求的响应失效
@@ -663,11 +711,9 @@ scroll {
   margin-left: 10px;
 }
 
-/* 标题跑马灯：与 .title 同字号，限制在两侧按钮之间滚动，避免被左右按钮遮挡 */
+/* 标题跑马灯：left / width / top 由 JS 按屏宽与按钮尺寸动态计算（内联 style），
+   这里只保留字体与行高，避免写死数值在小屏/红米手表上压到两侧按钮 */
 .title-marquee {
-  top: 35px;
-  left: 20%;
-  width: 60%;
   height: 44px;
   font-size: 32px;
   font-weight: bold;
@@ -687,13 +733,6 @@ scroll {
     margin-top: 102px;
     width: 90%;
     margin-bottom: 119px;
-  }
-
-  /* 红米手表标题下移到 48px；按钮内缩到 20px，跑马灯相应收窄 */
-  .title-marquee {
-    top: 48px;
-    left: 22%;
-    width: 56%;
   }
 
   /* Redmi Watch：底部输入区抬高 35px，消息区留位同步加大（margin-bottom 119px） */

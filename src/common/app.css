@@ -79,38 +79,6 @@
   }
 }
 
-/* 看看是不是小米手表 */
-@media (device-type: watch) and (shape: circle) {
-  .leftButton {
-    left: 60%;
-  }
-
-  .rightButton {
-    right: 60%;
-  }
-
-  .top {
-    position: absolute;
-    top: 36px;
-  }
-
-  .bottom {
-    position: absolute;
-    bottom: 6px;
-  }
-
-  .title {
-    position: absolute;
-    top: 35px;
-    display: flex;
-    justify-items: center;
-    align-items: center;
-    font-size: 32px;
-    font-weight: bold;
-    color: rgba(255, 255, 255, 1);
-  }
-}
-
 @font-face {
   font-family: "iconfont";
   src: url("iconfont.ttf") format("truetype");

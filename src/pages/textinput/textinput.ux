@@ -70,7 +70,8 @@ export default {
     hide: false,
     keyboardtype: "QWERTY",
     vibratemode: "short",
-    screentype: global.screenShape,
+    // 所有设备统一使用矩形屏键盘（含圆屏），不再按屏幕形状切换键盘布局
+    screentype: "rect",
     field: "",
     ret: "chat"
   },
@@ -203,7 +204,6 @@ export default {
 
 .container {
   flex-direction: column;
-  justify-content: flex-start;
   align-items: center;
 }
 
